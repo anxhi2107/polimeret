@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Polystyrene Classifier</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+<style>
+body {
+  margin: 0;
+  padding: 0;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+
+  /*  BACKGROUND IMAGE FIXED */
+  background-image: url("background.png");
+
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  color: #333;
+}
+
+#app-container {
+  background-color: rgba(255, 255, 255, 0.85);
+  border-radius: 15px;
+  padding: 30px 40px;
+  text-align: center;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+  max-width: 400px;
+  width: 90%;
+}
+
+h1 {
+  margin-top: 0;
+  font-size: 28px;
+}
+
+p {
+  font-size: 16px;
+  color: #555;
+  margin-bottom: 20px;
+}
+
+button {
+  background-color: #4CAF50;
+  color: white;
+  padding: 12px 28px;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  cursor: pointer;
+  transition: background-color 0.3s;
+  margin-bottom: 20px;
+}
+
+button:hover {
+  background-color: #45a049;
+}
+
+#webcam-container {
+  display: inline-block;
+  border-radius: 15px;
+  overflow: hidden;
+  box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+  margin-bottom: 20px;
+}
+
+#label-container {
+  width: 100%;
+}
+
+.label {
+  background: #fff;
+  padding: 10px;
+  border-radius: 8px;
+  margin: 5px 0;
+  font-weight: 500;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+  transition: transform 0.2s, background 0.2s;
+}
+
+.label.highlight {
+  background-color: #e0f7fa;
+  transform: scale(1.05);
+}
+</style>
+</head>
+
+<body>
+
+<div id="app-container">
+  <h1>Polystyrene Classifier</h1>
+  <p>Classify different types of Polystyrene using your webcam.</p>
+  <button type="button" onclick="init()">Start Webcam</button>
+
+  <div id="webcam-container"></div>
+  <div id="label-container"></div>
+</div>
+
+<script>
+const URL = "https://teachablemachine.withgoogle.com/models/nOygOFGZ-/";
+
+let model, webcam, labelContainer, maxPredictions;
+
+async function init() {
+  const modelURL = URL + "model.json";
+  const metadataURL = URL + "metadata.json";
+
+  model = await tmImage.load(modelURL, metadataURL);
+  maxPredictions = model.getTotalClasses();
+
+  const flip = true;
+  webcam = new tmImage.Webcam(300, 300, flip);
+  await webcam.setup();
+  await webcam.play();
+
+  document.getElementById("webcam-container").appendChild(webcam.canvas);
+
+  labelContainer = document.getElementById("label-container");
+  labelContainer.innerHTML = "";
+
+  for (let i = 0; i < maxPredictions; i++) {
+    const div = document.createElement("div");
+    div.className = "label";
+    labelContainer.appendChild(div);
+  }
+
+  window.requestAnimationFrame(loop);
+}
+
+async function loop() {
+  webcam.update();
+  await predict();
+  window.requestAnimationFrame(loop);
+}
+
+async function predict() {
+  const prediction = await model.predict(webcam.canvas);
+
+  let topPrediction = prediction[0];
+  prediction.forEach(p => {
+    if (p.probability > topPrediction.probability) topPrediction = p;
+  });
+
+  prediction.forEach((p, i) => {
+    const div = labelContainer.childNodes[i];
+
+    let labelText = p.className;
+    if (labelText === "Class 1") labelText = "Class 1: Commercial Polystyrene";
+    if (labelText === "Class 2") labelText = "Class 2: Expanded Polystyrene";
+
+    const percent = (p.probability * 100).toFixed(1) + "%";
+    div.innerHTML = `${labelText}: ${percent}`;
+
+    if (p.className === topPrediction.className) {
+      div.classList.add("highlight");
+    } else {
+      div.classList.remove("highlight");
+    }
+  });
+}
+</script>
+
+</body>
+</html>
